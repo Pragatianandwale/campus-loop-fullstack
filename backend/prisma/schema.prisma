@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "sqlite"
+  url = "file:./dev.db"
+}
+
+enum Role { 
+  STUDENT 
+  MERCHANT 
+  ADMIN 
+}
+
+enum RequestStatus { 
+  PENDING 
+  OFFERED 
+  CONFIRMED 
+  CANCELLED 
+  EXPIRED 
+}
+
+enum BatchStatus { 
+  OFFERED 
+  CONFIRMED 
+  CANCELLED 
+  EXPIRED 
+}
+
+enum OrderStatus { 
+  CONFIRMED 
+  PREPARING 
+  READY 
+  COMPLETED 
+  CANCELLED 
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  role Role @default(STUDENT)
+  campusId String?
+  campus Campus? @relation(fields: [campusId], references: [id])
+  createdAt DateTime @default(now())
+  requests MealRequest[]
+  orders Order[]
+  merchant Merchant? @relation("MerchantOwner")
+}
+model Campus {
+  id String @id @default(cuid())
+  name String
+  city String
+  zones Zone[]
+  users User[]
+  merchants Merchant[]
+}
+model Zone {
+  id String @id @default(cuid())
+  name String
+  campusId String
+  campus Campus @relation(fields: [campusId], references: [id])
+  requests MealRequest[]
+  merchants Merchant[]
+}
+model Merchant {
+  id String @id @default(cuid())
+  name String
+  campusId String
+  campus Campus @relation(fields: [campusId], references: [id])
+  zoneId String
+  zone Zone @relation(fields: [zoneId], references: [id])
+  ownerId String? @unique
+  owner User? @relation("MerchantOwner", fields: [ownerId], references: [id])
+  active Boolean @default(true)
+  items MenuItem[]
+  batches Batch[]
+  createdAt DateTime @default(now())
+}
+model MenuItem {
+  id String @id @default(cuid())
+  merchantId String
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  name String
+  category String @default("Meal")
+  minPrice Int
+  stock Int
+  capacity Int
+  availableWindow String
+  active Boolean @default(true)
+  requests MealRequest[]
+  batches Batch[]
+  @@index([merchantId, name])
+}
+model MealRequest {
+  id String @id @default(cuid())
+  studentId String
+  student User @relation(fields: [studentId], references: [id])
+  menuItemId String
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+  zoneId String
+  zone Zone @relation(fields: [zoneId], references: [id])
+  budget Int
+  quantity Int @default(1)
+  window String
+  status RequestStatus @default(PENDING)
+  batchId String?
+  batch Batch? @relation(fields: [batchId], references: [id])
+  createdAt DateTime @default(now())
+  @@index([status, menuItemId, zoneId, window])
+}
+model Batch {
+  id String @id @default(cuid())
+  merchantId String
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+  menuItemId String
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id])
+  zoneId String
+  window String
+  quantity Int
+  price Int
+  status BatchStatus @default(OFFERED)
+  createdAt DateTime @default(now())
+  requests MealRequest[]
+  orders Order[]
+}
+model Order {
+  id String @id @default(cuid())
+  studentId String
+  student User @relation(fields: [studentId], references: [id])
+  batchId String
+  batch Batch @relation(fields: [batchId], references: [id])
+  quantity Int @default(1)
+  totalAmount Int
+  status OrderStatus @default(CONFIRMED)
+  createdAt DateTime @default(now())
+}
